@@ -1,0 +1,353 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>Performance Metrics</h1>
+                <p>Detailed system performance analysis with historical data</p>
+            </header>
+
+            <div class="cb-metrics-grid">
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">CPU Usage</p>
+                        <span class="cb-icon cb-icon-green">CPU</span>
+                    </div>
+                    <p class="cb-metric-value cb-green" id="metric-cpu">{{ cpu }}%</p>
+                </article>
+
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">Memory</p>
+                        <span class="cb-icon cb-icon-blue">MEM</span>
+                    </div>
+                    <p class="cb-metric-value cb-blue" id="metric-memory">{{ memory }}%</p>
+                </article>
+
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">Network I/O</p>
+                        <span class="cb-icon cb-icon-amber">NET</span>
+                    </div>
+                    <p class="cb-metric-value cb-amber" id="metric-network">0.0 MB/s</p>
+                </article>
+
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">Active Instances</p>
+                        <span class="cb-icon cb-icon-green">INS</span>
+                    </div>
+                    <p class="cb-metric-value cb-green" id="metric-instances">1</p>
+                </article>
+
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">Avg Response</p>
+                        <span class="cb-icon cb-icon-green">LAT</span>
+                    </div>
+                    <p class="cb-metric-value cb-green" id="metric-response">0.0 ms</p>
+                </article>
+
+                <article class="cb-metric-card">
+                    <div class="cb-metric-head">
+                        <p class="cb-metric-label">Error Rate</p>
+                        <span class="cb-icon cb-icon-green">ERR</span>
+                    </div>
+                    <p class="cb-metric-value cb-green" id="metric-error">0.00%</p>
+                </article>
+            </div>
+
+            <div class="cb-chart-grid">
+                <section class="cb-chart-card">
+                    <h3>CPU &amp; Memory Usage</h3>
+                    <canvas id="cpuMemoryChart"></canvas>
+                </section>
+                <section class="cb-chart-card">
+                    <h3>Network &amp; Disk I/O</h3>
+                    <canvas id="networkDiskChart"></canvas>
+                </section>
+            </div>
+
+            <section class="cb-chart-card cb-wide-chart">
+                <h3>Requests Per Second</h3>
+                <canvas id="rpsChart"></canvas>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@1.2.1/dist/chartjs-plugin-zoom.min.js"></script>
+<script>
+let cpuValue = Number("{{ cpu }}") || 0;
+let memoryValue = Number("{{ memory }}") || 0;
+let scalingValue = "{{ scaling|escapejs }}";
+let anomalyValue = "{{ anomaly|yesno:'true,false' }}" === "true";
+let networkValue = Number("{{ network_mbps|default:'0' }}") || 0;
+let diskValue = Number("{{ disk_mbps|default:'0' }}") || 0;
+let connectionsValue = Number("{{ system_connections|default:'0' }}") || 0;
+
+const labels = ["Now"];
+const cpuSeries = [cpuValue];
+const memorySeries = [memoryValue];
+const networkSeries = [networkValue];
+const diskSeries = [diskValue];
+const rpsSeries = [1100];
+
+function computeDerived(cpu, memory, scaling, anomaly, network, disk, connections) {
+    const instances = scaling.includes("Up") ? 3 : scaling.includes("Down") ? 1 : 2;
+    const instanceFloor = Math.max(1, Math.ceil((Number(connections) || 0) / 250));
+    const computedInstances = Math.max(instances, instanceFloor);
+    const response = Math.max(55, 70 + (cpu * 0.9) + (anomaly ? 15 : 0));
+    const error = anomaly ? 0.46 : 0.12;
+    const rps = Math.max(450, Math.round((Number(connections) || 0) * 2.8));
+    return { network, disk, instances: computedInstances, response, error, rps };
+}
+
+function updateMetricCards(cpu, memory, scaling, anomaly, network, disk, connections) {
+    const d = computeDerived(cpu, memory, scaling, anomaly, network, disk, connections);
+    document.getElementById("metric-cpu").textContent = `${cpu.toFixed(1)}%`;
+    document.getElementById("metric-memory").textContent = `${memory.toFixed(1)}%`;
+    document.getElementById("metric-network").textContent = `${d.network.toFixed(1)} MB/s`;
+    document.getElementById("metric-instances").textContent = `${d.instances}`;
+    document.getElementById("metric-response").textContent = `${d.response.toFixed(1)}ms`;
+    document.getElementById("metric-error").textContent = `${d.error.toFixed(2)}%`;
+
+    const cpuEl = document.getElementById("metric-cpu");
+    const memEl = document.getElementById("metric-memory");
+    cpuEl.classList.toggle("cb-danger", cpu >= 85);
+    memEl.classList.toggle("cb-danger", memory >= 90);
+}
+
+function pushPoint(cpu, memory, scaling, anomaly, network, disk, connections) {
+    const now = new Date();
+    const stamp = now.toLocaleTimeString([], { minute: "2-digit", second: "2-digit" });
+    const d = computeDerived(cpu, memory, scaling, anomaly, network, disk, connections);
+
+    labels.push(stamp);
+    cpuSeries.push(cpu);
+    memorySeries.push(memory);
+    networkSeries.push(network);
+    diskSeries.push(disk);
+    rpsSeries.push(d.rps);
+
+    if (labels.length > 26) {
+        labels.shift();
+        cpuSeries.shift();
+        memorySeries.shift();
+        networkSeries.shift();
+        diskSeries.shift();
+        rpsSeries.shift();
+    }
+}
+
+const commonOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        legend: {
+            display: true,
+            position: "bottom",
+            labels: { color: "#a8b2c2", usePointStyle: true, boxWidth: 8 }
+        },
+        zoom: {
+            pan: { enabled: false, mode: "x", modifierKey: "ctrl" },
+            zoom: { wheel: { enabled: false }, pinch: { enabled: false }, mode: "x" }
+        }
+    },
+    scales: {
+        y: {
+            ticks: { color: "#6b7280" },
+            grid: { color: "rgba(148, 163, 184, 0.12)", borderDash: [4, 4] }
+        },
+        x: {
+            ticks: { color: "#7a8395", maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+            grid: { color: "rgba(148, 163, 184, 0.08)", borderDash: [4, 4] }
+        }
+    }
+};
+
+const cpuMemoryChart = new Chart(document.getElementById("cpuMemoryChart"), {
+    type: "line",
+    data: {
+        labels,
+        datasets: [
+            {
+                label: "CPU",
+                data: cpuSeries,
+                borderColor: "#33d6a6",
+                backgroundColor: "rgba(51, 214, 166, 0.16)",
+                fill: true,
+                tension: 0.34,
+                borderWidth: 2.5,
+                pointRadius: 0
+            },
+            {
+                label: "Memory",
+                data: memorySeries,
+                borderColor: "#4f89ff",
+                backgroundColor: "rgba(79, 137, 255, 0.1)",
+                fill: true,
+                tension: 0.34,
+                borderWidth: 2.5,
+                pointRadius: 0
+            }
+        ]
+    },
+    options: {
+        ...commonOptions,
+        scales: {
+            ...commonOptions.scales,
+            y: {
+                ...commonOptions.scales.y,
+                min: 0,
+                max: 100,
+                ticks: { color: "#6b7280", callback: (v) => `${v}%` }
+            }
+        }
+    }
+});
+
+const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), {
+    type: "line",
+    data: {
+        labels,
+        datasets: [
+            {
+                label: "Network (MB/s)",
+                data: networkSeries,
+                borderColor: "#f1b341",
+                backgroundColor: "rgba(241, 179, 65, 0.16)",
+                fill: false,
+                tension: 0.35,
+                borderWidth: 3,
+                pointRadius: 0
+            },
+            {
+                label: "Disk I/O (MB/s)",
+                data: diskSeries,
+                borderColor: "#ff5d5d",
+                backgroundColor: "rgba(255, 93, 93, 0.12)",
+                fill: false,
+                tension: 0.35,
+                borderWidth: 2.4,
+                pointRadius: 0
+            }
+        ]
+    },
+    options: {
+        ...commonOptions,
+        scales: {
+            ...commonOptions.scales,
+            y: {
+                ...commonOptions.scales.y,
+                min: 0,
+                max: 1000
+            }
+        }
+    }
+});
+
+const rpsChart = new Chart(document.getElementById("rpsChart"), {
+    type: "bar",
+    data: {
+        labels,
+        datasets: [
+            {
+                label: "RPS",
+                data: rpsSeries,
+                backgroundColor: "rgba(177, 122, 232, 0.82)",
+                borderRadius: 5,
+                borderSkipped: false
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+            zoom: {
+                pan: { enabled: false, mode: "x", modifierKey: "ctrl" },
+                zoom: { wheel: { enabled: false }, pinch: { enabled: false }, mode: "x" }
+            }
+        },
+        scales: {
+            y: {
+                min: 0,
+                max: 2600,
+                ticks: { color: "#6b7280" },
+                grid: { color: "rgba(148, 163, 184, 0.12)", borderDash: [4, 4] }
+            },
+            x: {
+                ticks: { color: "#7a8395", maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                grid: { color: "rgba(148, 163, 184, 0.08)", borderDash: [4, 4] }
+            }
+        }
+    }
+});
+
+async function refreshMetrics() {
+    try {
+        const response = await fetch("/api/metrics/");
+        const data = await response.json();
+
+        cpuValue = Number(data.cpu) || 0;
+        memoryValue = Number(data.memory) || 0;
+        scalingValue = data.scaling || "Stable";
+        anomalyValue = Boolean(data.anomaly);
+        networkValue = Number(data.network_mbps) || 0;
+        diskValue = Number(data.disk_mbps) || 0;
+        connectionsValue = Number(data.system_connections) || 0;
+
+        updateMetricCards(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskValue, connectionsValue);
+        pushPoint(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskValue, connectionsValue);
+
+        cpuMemoryChart.update();
+        networkDiskChart.update();
+        rpsChart.update();
+    } catch (error) {
+        console.error("Failed to refresh metrics", error);
+    }
+}
+
+updateMetricCards(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskValue, connectionsValue);
+pushPoint(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskValue, connectionsValue);
+cpuMemoryChart.update();
+networkDiskChart.update();
+rpsChart.update();
+setInterval(refreshMetrics, 5000);
+</script>
+{% endblock %}
+
+
+
+

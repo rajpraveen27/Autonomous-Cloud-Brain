@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container">
+    <div style="background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center;">
+        <h2 style="color: #f44; margin-bottom: 20px;">⚠️ Error</h2>
+        <p style="font-size: 18px; color: #333; margin-bottom: 30px;">{{ error }}</p>
+        <a href="/dashboard/" style="background: #667eea; color: white; padding: 12px 24px; border-radius: 5px; text-decoration: none; font-weight: 600;">Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

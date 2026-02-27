@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>Instance Fleet</h1>
+                <p>Manage and monitor your cloud compute instances</p>
+            </header>
+
+            <div class="ins-summary-grid">
+                <article class="ins-summary-card">
+                    <p class="ins-icon ins-green">SVR</p>
+                    <p class="ins-count" id="running-count">{{ running_count }}</p>
+                    <p class="ins-label">Running</p>
+                </article>
+                <article class="ins-summary-card">
+                    <p class="ins-icon ins-muted">SVR</p>
+                    <p class="ins-count" id="idle-count">{{ idle_count }}</p>
+                    <p class="ins-label">Idle</p>
+                </article>
+                <article class="ins-summary-card">
+                    <p class="ins-icon ins-amber">SVR</p>
+                    <p class="ins-count" id="scaling-count">{{ scaling_count }}</p>
+                    <p class="ins-label">Scaling</p>
+                </article>
+            </div>
+
+            <section class="ins-fleet-card">
+                <h3>Instance Fleet</h3>
+                <div id="fleet-list">
+                    {% for ins in fleet %}
+                    <article class="ins-row">
+                        <div class="ins-top">
+                            <div>
+                                <p class="ins-id">{{ ins.id }}</p>
+                                <p class="ins-zone">{{ ins.zone }}</p>
+                            </div>
+                            <span class="ins-status">{{ ins.status }}</span>
+                        </div>
+
+                        <div class="ins-metrics">
+                            <div>
+                                <p class="ins-metric-label">CPU</p>
+                                <div class="ins-track"><div class="ins-fill" style="width: {{ ins.cpu }}%"></div></div>
+                                <p class="ins-val">{{ ins.cpu }}%</p>
+                            </div>
+                            <div>
+                                <p class="ins-metric-label">Memory</p>
+                                <div class="ins-track"><div class="ins-fill" style="width: {{ ins.memory }}%"></div></div>
+                                <p class="ins-val">{{ ins.memory }}%</p>
+                            </div>
+                            <div>
+                                <p class="ins-metric-label">Connections</p>
+                                <p class="ins-connections">{{ ins.connections }}</p>
+                            </div>
+                        </div>
+                    </article>
+                    {% empty %}
+                    <p class="ins-empty">No instances available.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+function scalingToCounts(scaling) {
+    const lower = (scaling || "").toLowerCase();
+    if (lower.includes("up")) return { running: 1, idle: 1, scaling: 1 };
+    if (lower.includes("down")) return { running: 2, idle: 1, scaling: 0 };
+    return { running: 2, idle: 1, scaling: 0 };
+}
+
+function buildFleetFromMetrics(cpuRaw, memoryRaw, scaling, systemConnectionsRaw) {
+    const cpu = Number(cpuRaw) || 0;
+    const memory = Number(memoryRaw) || 0;
+    const totalConnections = Math.max(30, Number(systemConnectionsRaw) || 0);
+    const firstConnections = Math.max(80, Math.round(totalConnections * 0.5));
+    const secondConnections = Math.max(50, Math.round(totalConnections * 0.3));
+    const thirdConnections = Math.max(30, totalConnections - firstConnections - secondConnections);
+    const lower = (scaling || "").toLowerCase();
+    const secondStatus = lower.includes("up") ? "scaling" : "idle";
+    const thirdStatus = lower.includes("up") ? "idle" : "running";
+
+    return [
+        {
+            id: "i-001",
+            zone: "us-east-1a",
+            cpu: Math.max(2, cpu / 6),
+            memory: Math.max(8, memory / 2.4),
+            connections: firstConnections,
+            status: "running"
+        },
+        {
+            id: "i-002",
+            zone: "us-east-1b",
+            cpu: Math.max(1.5, cpu / 7.5),
+            memory: Math.max(6, memory / 3),
+            connections: secondConnections,
+            status: secondStatus
+        },
+        {
+            id: "i-003",
+            zone: "us-east-1c",
+            cpu: Math.max(1, cpu / 9),
+            memory: Math.max(5, memory / 3.4),
+            connections: thirdConnections,
+            status: thirdStatus
+        }
+    ];
+}
+
+async function refreshInstances() {
+    try {
+        const response = await fetch("/api/metrics/");
+        const data = await response.json();
+        const counts = scalingToCounts(data.scaling);
+
+        document.getElementById("running-count").textContent = counts.running;
+        document.getElementById("idle-count").textContent = counts.idle;
+        document.getElementById("scaling-count").textContent = counts.scaling;
+
+        const instances = buildFleetFromMetrics(data.cpu, data.memory, data.scaling, data.system_connections);
+        const fleet = document.getElementById("fleet-list");
+        if (!fleet) return;
+        fleet.innerHTML = instances.map((item) => `
+            <article class="ins-row">
+                <div class="ins-top">
+                    <div>
+                        <p class="ins-id">${item.id}</p>
+                        <p class="ins-zone">${item.zone}</p>
+                    </div>
+                    <span class="ins-status">${item.status}</span>
+                </div>
+                <div class="ins-metrics">
+                    <div>
+                        <p class="ins-metric-label">CPU</p>
+                        <div class="ins-track"><div class="ins-fill" style="width: ${item.cpu.toFixed(1)}%"></div></div>
+                        <p class="ins-val">${item.cpu.toFixed(1)}%</p>
+                    </div>
+                    <div>
+                        <p class="ins-metric-label">Memory</p>
+                        <div class="ins-track"><div class="ins-fill" style="width: ${item.memory.toFixed(1)}%"></div></div>
+                        <p class="ins-val">${item.memory.toFixed(1)}%</p>
+                    </div>
+                    <div>
+                        <p class="ins-metric-label">Connections</p>
+                        <p class="ins-connections">${item.connections}</p>
+                    </div>
+                </div>
+            </article>
+        `).join("");
+    } catch (error) {
+        console.error("Failed to refresh instances", error);
+    }
+}
+
+setInterval(refreshInstances, 6000);
+</script>
+{% endblock %}
+
+
+
+

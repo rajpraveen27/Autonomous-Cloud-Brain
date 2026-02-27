@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>Activity Log</h1>
+                <p>Comprehensive system event timeline</p>
+            </header>
+
+            <section class="act-card">
+                <div class="act-card-head">
+                    <h3>Activity Log</h3>
+                    <p id="activity-count">{{ activity_count }} entries</p>
+                </div>
+
+                <div class="act-list" id="activity-list">
+                    {% for item in activity_entries %}
+                    <article class="act-row {{ item.line_class }}">
+                        <span class="act-dot"></span>
+                        <span class="act-time">{{ item.time_label }}</span>
+                        <p class="act-msg">{{ item.message }}</p>
+                    </article>
+                    {% empty %}
+                    <p class="act-empty">No activity entries yet.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+function renderActivity(entries) {
+    const list = document.getElementById("activity-list");
+    if (!list) return;
+    if (!entries || entries.length === 0) {
+        list.innerHTML = '<p class="act-empty">No activity entries yet.</p>';
+        return;
+    }
+    list.innerHTML = entries.map((item) => `
+        <article class="act-row ${item.line_class}">
+            <span class="act-dot"></span>
+            <span class="act-time">${item.time_label}</span>
+            <p class="act-msg">${item.message}</p>
+        </article>
+    `).join("");
+}
+
+async function refreshActivityLog() {
+    try {
+        const response = await fetch("/api/activity-log/");
+        const data = await response.json();
+        if (data.error) return;
+        document.getElementById("activity-count").textContent = `${data.activity_count} entries`;
+        renderActivity(data.activity_entries);
+    } catch (error) {
+        console.error("Failed to refresh activity log", error);
+    }
+}
+
+setInterval(refreshActivityLog, 5000);
+</script>
+{% endblock %}
+
+

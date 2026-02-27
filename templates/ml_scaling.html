@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>ML Scaling Engine</h1>
+                <p>AI-powered workload analysis and auto-scaling decisions</p>
+            </header>
+
+            <section class="mls-card">
+                <h3 class="mls-heading">ML Decision Engine</h3>
+                <div class="mls-decision-row">
+                    <div class="mls-symbol {{ decision_class }}" id="decision-symbol">{{ decision_symbol }}</div>
+                    <div>
+                        <p class="mls-state {{ decision_class }}" id="decision-state">{{ decision }}</p>
+                        <p class="mls-desc" id="decision-summary">{{ decision_summary }}</p>
+                    </div>
+                </div>
+
+                <div class="mls-confidence-head">
+                    <span>Confidence</span>
+                    <strong id="decision-confidence">{{ confidence }}%</strong>
+                </div>
+                <div class="mls-confidence-track">
+                    <div class="mls-confidence-fill" id="decision-confidence-fill" style="width: {{ confidence }}%"></div>
+                </div>
+
+                <div class="mls-instances">
+                    <span>Active Instances</span>
+                    <strong id="active-instances">{{ active_instances }}</strong>
+                </div>
+            </section>
+
+            <section class="mls-card">
+                <h3 class="mls-heading">Decision History</h3>
+                <div class="mls-history" id="decision-history">
+                    {% for item in history %}
+                    <article class="mls-item">
+                        <div class="mls-item-left">
+                            <div class="mls-item-symbol {{ item.state_class }}">{{ item.symbol }}</div>
+                            <div>
+                                <p class="mls-item-title {{ item.state_class }}">
+                                    {{ item.state }} <span>{{ item.confidence }}%</span>
+                                </p>
+                                <p class="mls-item-detail">{{ item.detail }}</p>
+                            </div>
+                        </div>
+                        <time class="mls-time">{{ item.timestamp }}</time>
+                    </article>
+                    {% empty %}
+                    <p class="mls-empty">No decision history yet.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+function classForScaling(scaling) {
+    const lower = (scaling || "").toLowerCase();
+    if (lower.includes("up")) return { state: "Scale Up", css: "is-up", symbol: "UP", instances: 12 };
+    if (lower.includes("down")) return { state: "Scale Down", css: "is-down", symbol: "DN", instances: 6 };
+    return { state: "Stable", css: "is-stable", symbol: "--", instances: 10 };
+}
+
+function confidenceFrom(cpu, memory) {
+    return Math.max(42, Math.min(95, Math.round((cpu + memory) / 2)));
+}
+
+async function refreshMlScaling() {
+    try {
+        const response = await fetch("/api/metrics/");
+        const data = await response.json();
+        const state = classForScaling(data.scaling);
+        const confidence = confidenceFrom(Number(data.cpu) || 0, Number(data.memory) || 0);
+
+        const symbolEl = document.getElementById("decision-symbol");
+        const stateEl = document.getElementById("decision-state");
+        const summaryEl = document.getElementById("decision-summary");
+        const confEl = document.getElementById("decision-confidence");
+        const confFillEl = document.getElementById("decision-confidence-fill");
+        const instancesEl = document.getElementById("active-instances");
+
+        symbolEl.className = `mls-symbol ${state.css}`;
+        symbolEl.textContent = state.symbol;
+        stateEl.className = `mls-state ${state.css}`;
+        stateEl.textContent = state.state;
+        summaryEl.textContent = `CPU ${data.cpu}% | Memory ${data.memory}% | ${state.state} recommended.`;
+        confEl.textContent = `${confidence}%`;
+        confFillEl.style.width = `${confidence}%`;
+        instancesEl.textContent = `${state.instances}`;
+
+        const history = document.getElementById("decision-history");
+        const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const row = document.createElement("article");
+        row.className = "mls-item";
+        row.innerHTML = `
+            <div class="mls-item-left">
+                <div class="mls-item-symbol ${state.css}">${state.symbol}</div>
+                <div>
+                    <p class="mls-item-title ${state.css}">${state.state} <span>${confidence}%</span></p>
+                    <p class="mls-item-detail">CPU ${data.cpu}% | Memory ${data.memory}% | ${state.state} recommended.</p>
+                </div>
+            </div>
+            <time class="mls-time">${now}</time>
+        `;
+        history.prepend(row);
+
+        const rows = history.querySelectorAll(".mls-item");
+        for (let i = 15; i < rows.length; i += 1) rows[i].remove();
+    } catch (error) {
+        console.error("Failed to refresh ML scaling", error);
+    }
+}
+
+setInterval(refreshMlScaling, 6000);
+</script>
+{% endblock %}
+
+
+
+
+

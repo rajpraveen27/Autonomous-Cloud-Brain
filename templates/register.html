@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .register-container {
+        max-width: 450px;
+        margin: 40px auto;
+        padding: 2rem;
+        background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .register-container::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
+        border-radius: 50%;
+    }
+
+    .register-form {
+        position: relative;
+        z-index: 1;
+    }
+    
+    .register-container h2 {
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+        text-align: center;
+        font-size: 1.8rem;
+        background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .register-subtitle {
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        margin-bottom: 2rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+        color: var(--text-primary);
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    
+    .form-group input {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid var(--border-color);
+        background: rgba(15, 20, 25, 0.5);
+        border-radius: 0.5rem;
+        color: var(--text-primary);
+        font-size: 1rem;
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+    }
+
+    .form-group input::placeholder {
+        color: var(--text-secondary);
+    }
+    
+    .form-group input:focus {
+        outline: none;
+        border-color: var(--accent-blue);
+        background: rgba(15, 20, 25, 0.8);
+        box-shadow: 0 0 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .form-group ul {
+        margin-top: 0.5rem;
+        margin-left: 1.25rem;
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+    }
+
+    .form-group ul li {
+        margin-bottom: 0.25rem;
+    }
+
+    .error-messages {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%);
+        border: 1px solid var(--accent-red);
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+        border-radius: 0.5rem;
+        color: var(--accent-red);
+    }
+
+    .error-messages p {
+        margin: 0.25rem 0;
+        font-size: 0.9rem;
+    }
+
+    .field-error {
+        color: var(--accent-red);
+        font-size: 0.8rem;
+        display: block;
+        margin-top: 0.25rem;
+    }
+    
+    .submit-btn {
+        width: 100%;
+        background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+        color: white;
+        padding: 0.75rem;
+        border: none;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
+    }
+    
+    .submit-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    .submit-btn:active {
+        transform: translateY(0);
+    }
+    
+    .login-link {
+        text-align: center;
+        margin-top: 1.5rem;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+    }
+    
+    .login-link a {
+        color: var(--accent-blue);
+        text-decoration: none;
+        font-weight: 600;
+        transition: color 0.3s;
+    }
+    
+    .login-link a:hover {
+        color: var(--accent-purple);
+    }
+</style>
+
+<div class="register-container">
+    <div class="register-form">
+        <h2>Create Account</h2>
+        <p class="register-subtitle">Join the autonomous cloud monitoring platform</p>
+        
+        {% if form.non_field_errors %}
+        <div class="error-messages">
+            {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <form method="post">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="id_username">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                    <span class="field-error">{{ form.username.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_password1">Password</label>
+                {{ form.password1 }}
+                {% if form.password1.errors %}
+                    <span class="field-error">{{ form.password1.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <div class="form-group">
+                <label for="id_password2">Confirm Password</label>
+                {{ form.password2 }}
+                {% if form.password2.errors %}
+                    <span class="field-error">{{ form.password2.errors.0 }}</span>
+                {% endif %}
+            </div>
+            
+            <button type="submit" class="submit-btn">Create Account</button>
+        </form>
+        
+        <p class="login-link">
+            Already have an account? <a href="/login/">Sign in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

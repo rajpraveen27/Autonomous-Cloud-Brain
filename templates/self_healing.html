@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>Self-Healing System</h1>
+                <p>Automated issue detection, recovery, and remediation</p>
+            </header>
+
+            <div class="sh-summary-grid">
+                <article class="sh-summary-card">
+                    <p class="sh-summary-value" id="sh-total">{{ total_events }}</p>
+                    <p class="sh-summary-label">Total Events</p>
+                </article>
+                <article class="sh-summary-card">
+                    <p class="sh-summary-value is-green" id="sh-resolved">{{ resolved_events }}</p>
+                    <p class="sh-summary-label">Resolved</p>
+                </article>
+                <article class="sh-summary-card">
+                    <p class="sh-summary-value is-amber" id="sh-progress">{{ in_progress_events }}</p>
+                    <p class="sh-summary-label">In Progress</p>
+                </article>
+                <article class="sh-summary-card">
+                    <p class="sh-summary-value" id="sh-success">{{ success_rate }}%</p>
+                    <p class="sh-summary-label">Success Rate</p>
+                </article>
+            </div>
+
+            <section class="sh-events-card">
+                <h3>Self-Healing Events</h3>
+                <div class="sh-events-list" id="sh-events-list">
+                    {% for item in healing_events %}
+                    <article class="sh-event-row">
+                        <div class="sh-event-left">
+                            <div class="sh-event-icon {{ item.state_class }}">
+                                {% if item.state_class == "is-resolved" %}OK{% elif item.state_class == "is-detected" %}AL{% else %}IN{% endif %}
+                            </div>
+                            <div>
+                                <p class="sh-event-title">
+                                    {{ item.title }}
+                                    <span class="sh-tag {{ item.state_class }}">{{ item.state }}</span>
+                                </p>
+                                <p class="sh-event-detail">{{ item.detail }}</p>
+                            </div>
+                        </div>
+                        <time class="sh-event-time">{{ item.time }}</time>
+                    </article>
+                    {% empty %}
+                    <p class="sh-empty">No self-healing events available.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+function iconForHealingState(cssClass) {
+    if (cssClass === "is-resolved") return "OK";
+    if (cssClass === "is-detected") return "AL";
+    return "IN";
+}
+
+function renderHealingEvents(events) {
+    const list = document.getElementById("sh-events-list");
+    if (!list) return;
+    if (!events || events.length === 0) {
+        list.innerHTML = '<p class="sh-empty">No self-healing events available.</p>';
+        return;
+    }
+
+    list.innerHTML = events.map((item) => `
+        <article class="sh-event-row">
+            <div class="sh-event-left">
+                <div class="sh-event-icon ${item.state_class}">${iconForHealingState(item.state_class)}</div>
+                <div>
+                    <p class="sh-event-title">
+                        ${item.title}
+                        <span class="sh-tag ${item.state_class}">${item.state}</span>
+                    </p>
+                    <p class="sh-event-detail">${item.detail}</p>
+                </div>
+            </div>
+            <time class="sh-event-time">${item.time}</time>
+        </article>
+    `).join("");
+}
+
+async function refreshSelfHealing() {
+    try {
+        const response = await fetch("/api/self-healing/");
+        const data = await response.json();
+        if (data.error) return;
+
+        document.getElementById("sh-total").textContent = data.total_events;
+        document.getElementById("sh-resolved").textContent = data.resolved_events;
+        document.getElementById("sh-progress").textContent = data.in_progress_events;
+        document.getElementById("sh-success").textContent = `${data.success_rate}%`;
+        renderHealingEvents(data.healing_events);
+    } catch (error) {
+        console.error("Failed to refresh self-healing status", error);
+    }
+}
+
+setInterval(refreshSelfHealing, 5000);
+</script>
+{% endblock %}
+
+
+

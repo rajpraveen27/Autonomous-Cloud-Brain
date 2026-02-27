@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .logout-wrapper {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 2rem;
+    }
+
+    .logout-container {
+        max-width: 500px;
+        width: 100%;
+        text-align: center;
+    }
+
+    .logout-icon {
+        font-size: 4rem;
+        margin-bottom: 1.5rem;
+        display: inline-block;
+    }
+
+    .logout-container h1 {
+        font-size: 2rem;
+        color: var(--text-primary);
+        margin-bottom: 1rem;
+        font-weight: 700;
+    }
+
+    .logout-card {
+        background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+        border: 1px solid var(--border-color);
+        border-radius: 1rem;
+        padding: 2.5rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        margin-bottom: 2rem;
+    }
+
+    .logout-card p {
+        color: var(--text-secondary);
+        font-size: 1rem;
+        margin-bottom: 2rem;
+        line-height: 1.6;
+    }
+
+    .logout-message {
+        background: rgba(16, 185, 129, 0.08);
+        border: 1px solid rgba(16, 185, 129, 0.2);
+        border-radius: 0.625rem;
+        padding: 1.25rem;
+        margin-bottom: 2rem;
+        color: var(--accent-green);
+        font-weight: 500;
+    }
+
+    .logout-links {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .btn {
+        padding: 0.875rem 1.75rem;
+        border: none;
+        border-radius: 0.625rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-block;
+        letter-spacing: 0.3px;
+    }
+
+    .btn-primary {
+        background: var(--accent-green);
+        color: #0f1419;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 25px rgba(16, 185, 129, 0.35);
+        background: #0da573;
+    }
+
+    .btn-secondary {
+        background: transparent;
+        color: var(--accent-green);
+        border: 1px solid var(--accent-green);
+    }
+
+    .btn-secondary:hover {
+        background: rgba(16, 185, 129, 0.1);
+    }
+
+    @media (max-width: 640px) {
+        .logout-container h1 {
+            font-size: 1.5rem;
+        }
+
+        .logout-card {
+            padding: 1.5rem;
+        }
+
+        .logout-links {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="logout-wrapper">
+    <div class="logout-container">
+        <div class="logout-icon">👋</div>
+        <h1>You've been logged out</h1>
+
+        <div class="logout-card">
+            <div class="logout-message">
+                ✓ Successfully signed out from Autonomous Cloud Brain
+            </div>
+
+            <p>Your session has been terminated securely. Your data remains safe and encrypted in our servers.</p>
+
+            <div class="logout-links">
+                <a href="{% url 'login' %}" class="btn btn-primary">Sign In Again</a>
+                <a href="{% url 'register' %}" class="btn btn-secondary">Create Account</a>
+            </div>
+        </div>
+
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">
+            Thank you for using Autonomous Cloud Brain. Stay monitoring!
+        </p>
+    </div>
+</div>
+{% endblock %}

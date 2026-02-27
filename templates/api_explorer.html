@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="cb-shell">
+    <aside class="cb-sidebar">
+        <div class="cb-sidebar-title">Cloud Brain</div>
+        <div class="cb-sidebar-subtitle">Autonomous Ops</div>
+
+        <div class="cb-nav" aria-label="Dashboard navigation">
+            <a class="cb-nav-item" href="{% url 'dashboard' %}"><span>Overview</span></a>
+            <a class="cb-nav-item" href="{% url 'metrics' %}"><span>Metrics</span></a>
+            <a class="cb-nav-item" href="{% url 'ml_scaling' %}"><span>ML Scaling</span></a>
+            <a class="cb-nav-item" href="{% url 'instances' %}"><span>Instances</span></a>
+            <a class="cb-nav-item" href="{% url 'self_healing' %}"><span>Self-Healing</span></a>
+            <a class="cb-nav-item" href="{% url 'activity_log' %}"><span>Activity Log</span></a>
+            <a class="cb-nav-item is-active" href="{% url 'api_explorer' %}"><span>API Explorer</span></a>
+        </div>
+    </aside>
+
+    <main class="cb-main">
+        <section class="cb-status-row">
+            <div class="cb-status-left">
+                <h2>Cloud Brain</h2>
+                <span class="cb-health {{ nav_health_class }}">{{ nav_health_label }}</span>
+                <span class="cb-uptime">Uptime: {{ nav_uptime_percent }}</span>
+            </div>
+            <div class="cb-status-right">
+                <span class="cb-live-dot"></span>
+                <span>Live Monitoring</span>
+                <span class="cb-user">{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username|default:"admin" }}{% endif %}</span>
+            </div>
+        </section>
+
+        <section class="cb-overview">
+            <header class="cb-overview-header">
+                <h1>API Explorer</h1>
+                <p>Test and explore the Cloud Brain REST API endpoints</p>
+            </header>
+
+            <section class="api-card">
+                <h3>REST API Explorer</h3>
+                <p class="api-sub">Click an endpoint to send a request and view the response.</p>
+
+                <div class="api-endpoint-list">
+                    <button class="api-endpoint is-active" data-method="GET" data-url="/api/health/">
+                        <span class="api-method">GET</span>
+                        <span class="api-path">/api/health</span>
+                        <span class="api-desc">Health check - status and version</span>
+                    </button>
+                    <button class="api-endpoint" data-method="GET" data-url="/api/metrics/">
+                        <span class="api-method">GET</span>
+                        <span class="api-path">/api/metrics</span>
+                        <span class="api-desc">Current metrics and scaling decision</span>
+                    </button>
+                    <button class="api-endpoint" data-method="GET" data-url="/api/scaling/">
+                        <span class="api-method">GET</span>
+                        <span class="api-path">/api/scaling</span>
+                        <span class="api-desc">Scaling recommendation summary</span>
+                    </button>
+                    <button class="api-endpoint" data-method="GET" data-url="/api/self-healing/">
+                        <span class="api-method">GET</span>
+                        <span class="api-path">/api/self-healing</span>
+                        <span class="api-desc">Self-healing events and stats</span>
+                    </button>
+                    <button class="api-endpoint" data-method="GET" data-url="/api/activity-log/">
+                        <span class="api-method">GET</span>
+                        <span class="api-path">/api/activity-log</span>
+                        <span class="api-desc">System activity timeline entries</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="api-response-card">
+                <div class="api-response-head">
+                    <h3>Response</h3>
+                    <div class="api-response-actions">
+                        <span id="api-status">Ready</span>
+                        <button id="clear-response-btn" class="api-clear-btn" type="button">Clear Response</button>
+                    </div>
+                </div>
+                <pre id="api-response" class="api-response-pre">Click an endpoint above to test the API.</pre>
+            </section>
+        </section>
+    </main>
+</div>
+
+<script>
+const endpointButtons = document.querySelectorAll(".api-endpoint");
+const responsePre = document.getElementById("api-response");
+const statusEl = document.getElementById("api-status");
+const clearBtn = document.getElementById("clear-response-btn");
+
+async function callEndpoint(btn) {
+    const method = btn.dataset.method;
+    const url = btn.dataset.url;
+
+    endpointButtons.forEach((item) => item.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    statusEl.textContent = `${method} ${url}`;
+    responsePre.textContent = "Loading...";
+
+    try {
+        const response = await fetch(url, { method });
+        const contentType = response.headers.get("content-type") || "";
+        let payload;
+        if (contentType.includes("application/json")) {
+            payload = await response.json();
+        } else {
+            payload = await response.text();
+        }
+
+        responsePre.textContent = JSON.stringify({
+            ok: response.ok,
+            status: response.status,
+            data: payload
+        }, null, 2);
+    } catch (error) {
+        responsePre.textContent = JSON.stringify({
+            ok: false,
+            error: String(error)
+        }, null, 2);
+    }
+}
+
+endpointButtons.forEach((btn) => {
+    btn.addEventListener("click", () => callEndpoint(btn));
+});
+
+if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+        responsePre.textContent = "Response cleared.";
+        statusEl.textContent = "Ready";
+        endpointButtons.forEach((item) => item.classList.remove("is-active"));
+    });
+}
+
+if (endpointButtons[0]) {
+    callEndpoint(endpointButtons[0]);
+}
+</script>
+{% endblock %}
+
