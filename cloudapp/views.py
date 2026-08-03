@@ -13,6 +13,7 @@ from django.utils import timezone
 from .models import SystemMetrics, SelfHealingEvent
 from .ml_model import predict_scaling
 from .context_processors import build_nav_status_payload
+from .assistant import get_assistant_response
 
 logger = logging.getLogger(__name__)
 
@@ -707,4 +708,20 @@ def get_metrics(request):
         return JsonResponse({'error': 'Failed to fetch metrics'}, status=500)
 
 
-
+@login_required
+def chat_assistant_api(request):
+    """API endpoint for the BrainBot AI Assistant chatbot."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Only POST method is allowed'}, status=405)
+    
+    try:
+        body = json.loads(request.body.decode('utf-8'))
+        message = body.get('message', '')
+        reply = get_assistant_response(request.user, message)
+        return JsonResponse({
+            'reply': reply,
+            'timestamp': timezone.now().strftime("%H:%M:%S")
+        })
+    except Exception as e:
+        logger.error(f"Chat Assistant API error for user {request.user.username}: {str(e)}")
+        return JsonResponse({'reply': "Sorry, I ran into an error processing your request. Please try again."}, status=500)
