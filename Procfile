@@ -1,1 +1,1 @@
-web: gunicorn autonomous_cloud_brain.wsgi:application
+web: python manage.py migrate --noinput && gunicorn autonomous_cloud_brain.wsgi:application
