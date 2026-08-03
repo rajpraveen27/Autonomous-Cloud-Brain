@@ -136,5 +136,40 @@
         <footer class="site-footer">
             Team BrainBots - <a href="#">Autonomous Cloud Monitoring</a>
         </footer>
+        <script>
+            window.updateNavStatus = function updateNavStatus(navStatus) {
+                if (!navStatus) return;
+
+                const healthEl = document.querySelector(".cb-health");
+                const uptimeEl = document.querySelector(".cb-uptime");
+
+                if (healthEl) {
+                    healthEl.textContent = navStatus.nav_health_label || "Healthy";
+                    healthEl.classList.remove("is-healthy", "is-warning", "is-critical");
+                    healthEl.classList.add(navStatus.nav_health_class || "is-healthy");
+                }
+
+                if (uptimeEl) {
+                    uptimeEl.textContent = `Uptime: ${navStatus.nav_uptime_percent || "0d 00h 00m"}`;
+                }
+            };
+
+            async function refreshNavStatus() {
+                if (!document.querySelector(".cb-health")) return;
+
+                try {
+                    const response = await fetch("/api/health/");
+                    if (!response.ok) return;
+
+                    const data = await response.json();
+                    window.updateNavStatus(data.nav_status);
+                } catch (error) {
+                    console.error("Failed to refresh navigation status", error);
+                }
+            }
+
+            refreshNavStatus();
+            setInterval(refreshNavStatus, 3000);
+        </script>
     </body>
     </html>

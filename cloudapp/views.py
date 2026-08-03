@@ -12,6 +12,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from .models import SystemMetrics, SelfHealingEvent
 from .ml_model import predict_scaling
+from .context_processors import build_nav_status_payload
 
 logger = logging.getLogger(__name__)
 
@@ -24,18 +25,37 @@ _IO_SNAPSHOT = {
 }
 
 
+def _init_io_snapshot():
+    """Seed the IO snapshot at import time so the first API call has a baseline."""
+    try:
+        net = psutil.net_io_counters()
+        _IO_SNAPSHOT["net_bytes_total"] = int(net.bytes_sent + net.bytes_recv)
+    except Exception:
+        pass
+    try:
+        disk = psutil.disk_io_counters()
+        if disk:
+            _IO_SNAPSHOT["disk_bytes_total"] = int(disk.read_bytes + disk.write_bytes)
+    except Exception:
+        pass
+    _IO_SNAPSHOT["time"] = time.time()
+
+
+_init_io_snapshot()
+
+
 def _issue_from_metric(metric):
     """Map system metric anomalies to self-healing issue events."""
     cpu = metric.cpu_usage
     memory = metric.memory_usage
 
-    if cpu > 92 and memory > 92:
+    if cpu > 95 and memory > 97:
         return ("Failover", "Detected critical resource saturation. Switching to backup resources.", "critical")
-    if cpu > 92:
+    if cpu > 95:
         return ("Restart", "Detected CPU saturation. Restarting overloaded workers.", "warning")
-    if memory > 94:
+    if memory > 97:
         return ("Cleanup", "Detected memory pressure. Running automated cleanup.", "warning")
-    if metric.anomaly or cpu > 85 or memory > 88:
+    if metric.anomaly or cpu > 93 or memory > 96:
         return ("Rebalance", "Detected load imbalance. Redistributing traffic.", "info")
     return None
 
@@ -194,7 +214,7 @@ def _system_connection_count():
 
 
 def _system_io_rates():
-    """Return best-effort network/disk throughput rates in MB/s."""
+    """Return best-effort network/disk throughput rates in KB/s."""
     now = time.time()
     try:
         net = psutil.net_io_counters()
@@ -220,30 +240,37 @@ def _system_io_rates():
     _IO_SNAPSHOT["disk_bytes_total"] = disk_total
 
     if prev_time is None:
-        return {"network_mbps": 0.0, "disk_mbps": 0.0}
+        return {"network_kbps": 0.0, "disk_kbps": 0.0}
 
     elapsed = max(0.001, now - prev_time)
-    network_mbps = 0.0
-    disk_mbps = 0.0
+    network_kbps = 0.0
+    disk_kbps = 0.0
 
     if net_total is not None and prev_net is not None:
-        network_mbps = max(0.0, (net_total - prev_net) / elapsed / (1024 * 1024))
+        network_kbps = max(0.0, (net_total - prev_net) / elapsed / 1024)
     if disk_total is not None and prev_disk is not None:
-        disk_mbps = max(0.0, (disk_total - prev_disk) / elapsed / (1024 * 1024))
+        disk_kbps = max(0.0, (disk_total - prev_disk) / elapsed / 1024)
 
     return {
-        "network_mbps": round(network_mbps, 2),
-        "disk_mbps": round(disk_mbps, 2),
+        "network_kbps": round(network_kbps, 1),
+        "disk_kbps": round(disk_kbps, 1),
     }
 
 
 def _build_metrics_context(user):
     """Generate one metrics sample, persist it, and return render context."""
-    cpu = round(psutil.cpu_percent(interval=0.5), 2)
+    cpu = round(psutil.cpu_percent(interval=0.3), 2)
     memory = round(psutil.virtual_memory().percent, 2)
     scaling_decision = predict_scaling(cpu, memory)
-    is_anomaly = cpu > 90 or memory > 95
+    is_anomaly = cpu > 93 or memory > 97
     io_rates = _system_io_rates()
+
+    # Periodic cleanup: keep only the last 200 records per user
+    total_count = SystemMetrics.objects.filter(user=user).count()
+    if total_count > 250:
+        cutoff = SystemMetrics.objects.filter(user=user).order_by('-timestamp')[200:201]
+        if cutoff:
+            SystemMetrics.objects.filter(user=user, timestamp__lt=cutoff[0].timestamp).delete()
 
     with transaction.atomic():
         metric = SystemMetrics.objects.create(
@@ -273,8 +300,8 @@ def _build_metrics_context(user):
         'anomaly': is_anomaly,
         'records': last_records,
         'system_connections': _system_connection_count(),
-        'network_mbps': io_rates["network_mbps"],
-        'disk_mbps': io_rates["disk_mbps"],
+        'network_kbps': io_rates["network_kbps"],
+        'disk_kbps': io_rates["disk_kbps"],
     }
 
 def register_view(request):
@@ -506,7 +533,9 @@ def get_self_healing_status(request):
     """API endpoint for live self-healing status and event feed."""
     try:
         _auto_progress_healing(request.user)
-        return JsonResponse(_build_self_healing_context(request.user, limit=12))
+        payload = _build_self_healing_context(request.user, limit=12)
+        payload["nav_status"] = build_nav_status_payload(request.user)
+        return JsonResponse(payload)
     except Exception as e:
         logger.error(f"Self-healing API error for user {request.user.username}: {str(e)}")
         return JsonResponse({'error': 'Failed to fetch self-healing status'}, status=500)
@@ -553,15 +582,18 @@ def api_explorer(request):
 def get_health(request):
     """Health check endpoint with service status."""
     try:
+        _auto_progress_healing(request.user)
         open_healing = SelfHealingEvent.objects.filter(
             user=request.user,
             status__in=OPEN_HEALING_STATES
         ).count()
+        nav_status = build_nav_status_payload(request.user)
         return JsonResponse({
-            "status": "healthy" if open_healing == 0 else "degraded",
+            "status": "healthy" if nav_status["nav_health_label"] == "Healthy" else "degraded",
             "service": "cloud-brain",
             "version": "1.0",
             "open_self_healing_events": open_healing,
+            "nav_status": nav_status,
             "timestamp": timezone.now().isoformat(),
         })
     except Exception as e:
@@ -617,14 +649,14 @@ def get_metrics(request):
     """API endpoint to get live metrics as JSON."""
     try:
         # Generate simulated metrics
-        cpu = round(psutil.cpu_percent(interval=0.5), 2)
+        cpu = round(psutil.cpu_percent(interval=0.3), 2)
         memory = round(psutil.virtual_memory().percent, 2)
         
         # Get ML prediction
         scaling_decision = predict_scaling(cpu, memory)
         
         # Check for anomalies
-        is_anomaly = cpu > 90 or memory > 95
+        is_anomaly = cpu > 93 or memory > 97
         io_rates = _system_io_rates()
         
         # Save metrics to database
@@ -650,8 +682,8 @@ def get_metrics(request):
             'scaling': scaling_decision,
             'anomaly': is_anomaly,
             'system_connections': _system_connection_count(),
-            'network_mbps': io_rates["network_mbps"],
-            'disk_mbps': io_rates["disk_mbps"],
+            'network_kbps': io_rates["network_kbps"],
+            'disk_kbps': io_rates["disk_kbps"],
             'cpu_status': 'Critical' if cpu > 85 else ('Warning' if cpu > 70 else 'Healthy'),
             'memory_status': 'Critical' if memory > 90 else ('Warning' if memory > 75 else 'Healthy'),
             'records': [
@@ -665,6 +697,7 @@ def get_metrics(request):
                 for record in last_records
             ],
             'self_healing': _build_self_healing_context(request.user, limit=8),
+            'nav_status': build_nav_status_payload(request.user),
         }
         
         return JsonResponse(response_data)

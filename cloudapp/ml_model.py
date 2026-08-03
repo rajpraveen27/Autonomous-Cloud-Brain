@@ -16,5 +16,4 @@ def predict_scaling(cpu, memory):
     elif prediction <= 0.5:
         return "Scale Down"
     else:
-        return "Stable"
-    return "Stable"  # Fallback
+        return "Stable"

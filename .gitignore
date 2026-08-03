@@ -2,9 +2,13 @@
 .env.local
 *.pyc
 __pycache__/
+staticfiles/
+logs/*.log
 db.sqlite3
 venv/
 project/
 .vscode/
 *.sqlite3
 .DS_Store
+*.vsix
+1

@@ -58,7 +58,7 @@
                         <p class="cb-metric-label">Network I/O</p>
                         <span class="cb-icon cb-icon-amber">NET</span>
                     </div>
-                    <p class="cb-metric-value cb-amber" id="metric-network">0.0 MB/s</p>
+                    <p class="cb-metric-value cb-amber" id="metric-network">{{ network_kbps|default:"0.0" }} KB/s</p>
                 </article>
 
                 <article class="cb-metric-card">
@@ -111,8 +111,8 @@ let cpuValue = Number("{{ cpu }}") || 0;
 let memoryValue = Number("{{ memory }}") || 0;
 let scalingValue = "{{ scaling|escapejs }}";
 let anomalyValue = "{{ anomaly|yesno:'true,false' }}" === "true";
-let networkValue = Number("{{ network_mbps|default:'0' }}") || 0;
-let diskValue = Number("{{ disk_mbps|default:'0' }}") || 0;
+let networkValue = Number("{{ network_kbps|default:'0' }}") || 0;
+let diskValue = Number("{{ disk_kbps|default:'0' }}") || 0;
 let connectionsValue = Number("{{ system_connections|default:'0' }}") || 0;
 
 const labels = ["Now"];
@@ -136,7 +136,7 @@ function updateMetricCards(cpu, memory, scaling, anomaly, network, disk, connect
     const d = computeDerived(cpu, memory, scaling, anomaly, network, disk, connections);
     document.getElementById("metric-cpu").textContent = `${cpu.toFixed(1)}%`;
     document.getElementById("metric-memory").textContent = `${memory.toFixed(1)}%`;
-    document.getElementById("metric-network").textContent = `${d.network.toFixed(1)} MB/s`;
+    document.getElementById("metric-network").textContent = d.network >= 1024 ? `${(d.network / 1024).toFixed(1)} MB/s` : `${d.network.toFixed(1)} KB/s`;
     document.getElementById("metric-instances").textContent = `${d.instances}`;
     document.getElementById("metric-response").textContent = `${d.response.toFixed(1)}ms`;
     document.getElementById("metric-error").textContent = `${d.error.toFixed(2)}%`;
@@ -242,7 +242,7 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
         labels,
         datasets: [
             {
-                label: "Network (MB/s)",
+                label: "Network (KB/s)",
                 data: networkSeries,
                 borderColor: "#f1b341",
                 backgroundColor: "rgba(241, 179, 65, 0.16)",
@@ -252,7 +252,7 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
                 pointRadius: 0
             },
             {
-                label: "Disk I/O (MB/s)",
+                label: "Disk I/O (KB/s)",
                 data: diskSeries,
                 borderColor: "#ff5d5d",
                 backgroundColor: "rgba(255, 93, 93, 0.12)",
@@ -270,7 +270,14 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
             y: {
                 ...commonOptions.scales.y,
                 min: 0,
-                max: 1000
+                ticks: {
+                    color: "#6b7280",
+                    callback: (v) => {
+                        const value = Number(v) || 0;
+                        if (value >= 1024) return `${(value / 1024).toFixed(1)} MB/s`;
+                        return `${value.toFixed(0)} KB/s`;
+                    }
+                }
             }
         }
     }
@@ -324,8 +331,8 @@ async function refreshMetrics() {
         memoryValue = Number(data.memory) || 0;
         scalingValue = data.scaling || "Stable";
         anomalyValue = Boolean(data.anomaly);
-        networkValue = Number(data.network_mbps) || 0;
-        diskValue = Number(data.disk_mbps) || 0;
+        networkValue = Number(data.network_kbps) || 0;
+        diskValue = Number(data.disk_kbps) || 0;
         connectionsValue = Number(data.system_connections) || 0;
 
         updateMetricCards(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskValue, connectionsValue);
@@ -344,7 +351,7 @@ pushPoint(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskV
 cpuMemoryChart.update();
 networkDiskChart.update();
 rpsChart.update();
-setInterval(refreshMetrics, 5000);
+setInterval(refreshMetrics, 3000);
 </script>
 {% endblock %}
 

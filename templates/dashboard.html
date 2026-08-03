@@ -53,7 +53,7 @@
                 </article>
                 <article class="cb-metric-card">
                     <p class="cb-metric-label">Network I/O</p>
-                    <p class="cb-metric-value cb-amber" id="metric-network">0.0 MB/s</p>
+                    <p class="cb-metric-value cb-amber" id="metric-network">{{ network_kbps|default:"0.0" }} KB/s</p>
                 </article>
                 <article class="cb-metric-card">
                     <p class="cb-metric-label">Active Instances</p>
@@ -125,8 +125,8 @@ let cpuValue = Number("{{ cpu }}") || 0;
 let memoryValue = Number("{{ memory }}") || 0;
 let scalingValue = "{{ scaling|escapejs }}";
 let anomalyValue = "{{ anomaly|yesno:'true,false' }}" === "true";
-let networkValue = Number("{{ network_mbps|default:'0' }}") || 0;
-let diskValue = Number("{{ disk_mbps|default:'0' }}") || 0;
+let networkValue = Number("{{ network_kbps|default:'0' }}") || 0;
+let diskValue = Number("{{ disk_kbps|default:'0' }}") || 0;
 let connectionsValue = Number("{{ system_connections|default:'0' }}") || 0;
 
 const labels = ["Now"];
@@ -144,12 +144,12 @@ function computeDerived(cpu, memory, scaling, anomaly, network, connections) {
     return { network, instances: computedInstances, response, error };
 }
 
-function formatThroughput(mbPerSec) {
-    const value = Number(mbPerSec) || 0;
-    if (value >= 1) {
-        return `${value.toFixed(1)} MB/s`;
+function formatThroughput(kbPerSec) {
+    const value = Number(kbPerSec) || 0;
+    if (value >= 1024) {
+        return `${(value / 1024).toFixed(1)} MB/s`;
     }
-    return `${(value * 1024).toFixed(1)} KB/s`;
+    return `${value.toFixed(1)} KB/s`;
 }
 
 function updateMetricCards(cpu, memory, scaling, anomaly, network, connections) {
@@ -244,7 +244,7 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
         labels,
         datasets: [
             {
-                label: "Network",
+                label: "Network (KB/s)",
                 data: networkSeries,
                 borderColor: "#f59e0b",
                 backgroundColor: "rgba(245, 158, 11, 0.12)",
@@ -254,7 +254,7 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
                 pointRadius: 0
             },
             {
-                label: "Disk",
+                label: "Disk (KB/s)",
                 data: diskSeries,
                 borderColor: "#fb7185",
                 backgroundColor: "rgba(251, 113, 133, 0.08)",
@@ -282,8 +282,8 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
                     color: "#6b7280",
                     callback: (v) => {
                         const value = Number(v) || 0;
-                        if (value > 0 && value < 1) return `${(value * 1024).toFixed(0)} KB/s`;
-                        return `${value.toFixed(value < 10 ? 1 : 0)} MB/s`;
+                        if (value >= 1024) return `${(value / 1024).toFixed(1)} MB/s`;
+                        return `${value.toFixed(0)} KB/s`;
                     }
                 },
                 grid: { color: "rgba(148, 163, 184, 0.15)" }
@@ -298,10 +298,12 @@ const networkDiskChart = new Chart(document.getElementById("networkDiskChart"), 
 
 function updateNetworkDiskAxisScale() {
     const maxValue = Math.max(...networkSeries, ...diskSeries, 0);
-    let axisMax = 1;
+    let axisMax = 100;
 
-    if (maxValue < 1) {
-        axisMax = Math.max(0.05, Math.ceil(maxValue * 20) / 20);
+    if (maxValue < 10) {
+        axisMax = Math.max(10, Math.ceil(maxValue * 1.5));
+    } else if (maxValue < 100) {
+        axisMax = Math.ceil(maxValue * 1.3);
     } else {
         axisMax = Math.ceil(maxValue * 1.2);
     }
@@ -344,8 +346,8 @@ async function refreshMetrics() {
         memoryValue = Number(data.memory) || 0;
         scalingValue = data.scaling || "Stable";
         anomalyValue = Boolean(data.anomaly);
-        networkValue = Number(data.network_mbps) || 0;
-        diskValue = Number(data.disk_mbps) || 0;
+        networkValue = Number(data.network_kbps) || 0;
+        diskValue = Number(data.disk_kbps) || 0;
         connectionsValue = Number(data.system_connections) || 0;
 
         updateMetricCards(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, connectionsValue);
@@ -371,7 +373,7 @@ pushPoint(cpuValue, memoryValue, scalingValue, anomalyValue, networkValue, diskV
 cpuMemoryChart.update();
 updateNetworkDiskAxisScale();
 networkDiskChart.update();
-setInterval(refreshMetrics, 5000);
+setInterval(refreshMetrics, 3000);
 </script>
 {% endblock %}
 
