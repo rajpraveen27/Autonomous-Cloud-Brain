@@ -20,5 +20,4 @@ urlpatterns = [
     path('api/activity-log/', views.get_activity_log, name='get_activity_log'),
     path('api/scaling/', views.get_scaling, name='get_scaling'),
     path('api/metrics/', views.get_metrics, name='get_metrics'),
-    path('api/chat/', views.chat_assistant_api, name='chat_assistant_api'),
 ]

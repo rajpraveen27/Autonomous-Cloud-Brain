@@ -115,338 +115,11 @@
         h3 {
             font-size: 2.5rem;
             margin-bottom: 2rem;
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    {% load static %}
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Autonomous Cloud Brain - AI-Powered Cloud Monitoring</title>
-    <link rel="stylesheet" href="{% static 'css/style.css' %}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        :root {
-            --bg-primary: #0f1419;
-            --bg-secondary: #1a1f2e;
-            --bg-tertiary: #252d3d;
-            --border-color: #3a4556;
-            --text-primary: #e4e6eb;
-            --text-secondary: #a0aec0;
-            --accent-blue: #3b82f6;
-            --accent-purple: #8b5cf6;
-            --accent-green: #10b981;
-            --accent-red: #ef4444;
-            --accent-yellow: #f59e0b;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            line-height: 1.6;
-        }
-
-        /* Navigation Bar */
-        nav {
-            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
-            border-bottom: 1px solid var(--border-color);
-            padding: 1.5rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-            position: sticky;
-            top: 0;
-            z-index: 1200;
-        }
-
-        nav h2 {
-            font-size: 1.5rem;
-            font-weight: 700;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        nav h2::before {
-            content: '⚡';
-            font-size: 1.8rem;
-        }
-
-        nav a {
-            text-decoration: none;
-            color: var(--accent-blue);
-            font-weight: 600;
-            padding: 0.75rem 1.5rem;
-            border-radius: 0.5rem;
-            transition: all 0.3s ease;
-            background: rgba(59, 130, 246, 0.1);
-            border: 1px solid var(--accent-blue);
-        }
-
-        nav a:hover {
-            background: var(--accent-blue);
-            color: white;
-            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
-        }
-
-        .logout-form {
-            margin: 0;
-        }
-
-        .logout-btn {
-            text-decoration: none;
-            color: var(--accent-blue);
-            font-weight: 600;
-            padding: 0.75rem 1.5rem;
-            border-radius: 0.5rem;
-            transition: all 0.3s ease;
-            background: rgba(59, 130, 246, 0.1);
-            border: 1px solid var(--accent-blue);
-            cursor: pointer;
-            font-size: 1rem;
-        }
-
-        .logout-btn:hover {
-            background: var(--accent-blue);
-            color: white;
-            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
-        }
-
-        .container {
-            max-width: 1600px;
-            margin: 0 auto;
-            padding: 2rem;
-        }
-
-        h3 {
-            font-size: 2.5rem;
-            margin-bottom: 2rem;
             background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             font-weight: 700;
         }
-
-        /* BrainBot Chatbot Floating Widget Styles */
-        .bb-chat-trigger {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            z-index: 9999;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            color: #ffffff;
-            border: none;
-            border-radius: 999px;
-            padding: 12px 20px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            cursor: pointer;
-            box-shadow: 0 8px 24px rgba(59, 130, 246, 0.45);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .bb-chat-trigger:hover {
-            transform: translateY(-3px) scale(1.03);
-            box-shadow: 0 12px 30px rgba(139, 92, 246, 0.6);
-        }
-        .bb-chat-drawer {
-            position: fixed;
-            bottom: 86px;
-            right: 24px;
-            width: 380px;
-            height: 530px;
-            max-width: calc(100vw - 32px);
-            max-height: calc(100vh - 110px);
-            background: #141923;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 16px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            opacity: 0;
-            transform: translateY(20px) scale(0.95);
-            pointer-events: none;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .bb-chat-drawer.is-open {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-            pointer-events: all;
-        }
-        .bb-chat-header {
-            background: linear-gradient(135deg, #1e2638, #161c28);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 14px 18px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .bb-chat-header-info {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .bb-bot-avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1rem;
-            color: #fff;
-            box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
-        }
-        .bb-chat-title {
-            font-size: 0.95rem;
-            font-weight: 700;
-            color: #f3f4f6;
-        }
-        .bb-chat-subtitle {
-            font-size: 0.75rem;
-            color: #9ca3af;
-        }
-        .bb-chat-close {
-            background: transparent;
-            border: none;
-            color: #9ca3af;
-            font-size: 1.1rem;
-            cursor: pointer;
-            padding: 4px;
-            border-radius: 6px;
-            transition: color 0.2s;
-        }
-        .bb-chat-close:hover { color: #ffffff; }
-
-        .bb-chat-pills {
-            display: flex;
-            gap: 6px;
-            padding: 10px 14px;
-            overflow-x: auto;
-            background: #11151f;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            scrollbar-width: none;
-        }
-        .bb-chat-pills::-webkit-scrollbar { display: none; }
-        .bb-pill {
-            white-space: nowrap;
-            background: #1a2234;
-            color: #d1d5db;
-            border: 1px solid #2d374d;
-            border-radius: 999px;
-            padding: 4px 10px;
-            font-size: 0.76rem;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .bb-pill:hover {
-            background: var(--accent-blue);
-            color: #ffffff;
-            border-color: var(--accent-blue);
-        }
-
-        .bb-chat-body {
-            flex: 1;
-            padding: 14px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            background: #0f131c;
-        }
-        .bb-msg {
-            max-width: 85%;
-            padding: 10px 14px;
-            border-radius: 14px;
-            font-size: 0.86rem;
-            line-height: 1.45;
-            word-wrap: break-word;
-        }
-        .bb-msg.bot {
-            align-self: flex-start;
-            background: #1e2638;
-            color: #e5e7eb;
-            border-bottom-left-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.06);
-        }
-        .bb-msg.user {
-            align-self: flex-end;
-            background: linear-gradient(135deg, #2563eb, #7c3aed);
-            color: #ffffff;
-            border-bottom-right-radius: 4px;
-        }
-        .bb-msg p { margin-bottom: 6px; }
-        .bb-msg p:last-child { margin-bottom: 0; }
-        .bb-msg ul { margin-left: 16px; margin-top: 4px; margin-bottom: 4px; }
-        .bb-msg strong { color: #38bdf8; }
-        .bb-msg.user strong { color: #ffffff; }
-
-        .bb-typing {
-            align-self: flex-start;
-            background: #1e2638;
-            padding: 8px 14px;
-            border-radius: 14px;
-            font-size: 0.8rem;
-            color: #9ca3af;
-            display: none;
-            align-items: center;
-            gap: 6px;
-        }
-        .bb-typing span {
-            width: 6px;
-            height: 6px;
-            background: #9ca3af;
-            border-radius: 50%;
-            animation: bbBlink 1.4s infinite fill-mode: both;
-        }
-        .bb-typing span:nth-child(2) { animation-delay: .2s; }
-        .bb-typing span:nth-child(3) { animation-delay: .4s; }
-        @keyframes bbBlink { 0% { opacity: .2; } 20% { opacity: 1; } 100% { opacity: .2; } }
-
-        .bb-chat-input-area {
-            padding: 12px;
-            background: #161c28;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            display: flex;
-            gap: 8px;
-        }
-        .bb-chat-input {
-            flex: 1;
-            background: #0f131c;
-            border: 1px solid #2a3447;
-            border-radius: 10px;
-            padding: 9px 12px;
-            color: #f3f4f6;
-            font-size: 0.85rem;
-            outline: none;
-        }
-        .bb-chat-input:focus { border-color: var(--accent-blue); }
-        .bb-send-btn {
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 0 14px;
-            cursor: pointer;
-            transition: opacity 0.2s;
-        }
-        .bb-send-btn:hover { opacity: 0.9; }
 
         /* Topbar extras */
         .topbar-left {
@@ -457,158 +130,46 @@
         .topbar-right { display:flex;align-items:center;gap:18px }
         .avatar { width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center }
     </style>
-    </head>
-    <body>
-        {% csrf_token %}
-        {% block content %}{% endblock %}
+</head>
+<body>
+    {% block content %}{% endblock %}
+    <footer class="site-footer">
+        Team BrainBots - <a href="#">Autonomous Cloud Monitoring</a>
+    </footer>
+    <script>
+        window.updateNavStatus = function updateNavStatus(navStatus) {
+            if (!navStatus) return;
 
-        <!-- BrainBot Floating Chat Trigger -->
-        <button class="bb-chat-trigger" id="bb-trigger" onclick="toggleBrainBot()">
-            <i class="fa-solid fa-robot"></i>
-            <span>BrainBot AI</span>
-        </button>
+            const healthEl = document.querySelector(".cb-health");
+            const uptimeEl = document.querySelector(".cb-uptime");
 
-        <!-- BrainBot Chat Drawer -->
-        <div class="bb-chat-drawer" id="bb-drawer">
-            <div class="bb-chat-header">
-                <div class="bb-chat-header-info">
-                    <div class="bb-bot-avatar"><i class="fa-solid fa-brain"></i></div>
-                    <div>
-                        <div class="bb-chat-title">BrainBot Assistant</div>
-                        <div class="bb-chat-subtitle">Project Guide & Telemetry</div>
-                    </div>
-                </div>
-                <button class="bb-chat-close" onclick="toggleBrainBot()"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <div class="bb-chat-pills">
-                <button class="bb-pill" onclick="sendPill('What is this project about?')">❓ About Project</button>
-                <button class="bb-pill" onclick="sendPill('How does ML Scaling work?')">🚀 ML Scaling</button>
-                <button class="bb-pill" onclick="sendPill('What is Self Healing?')">🛡️ Self Healing</button>
-                <button class="bb-pill" onclick="sendPill('Explain Instance Fleet')">💻 Instances</button>
-                <button class="bb-pill" onclick="sendPill('What is the live server status?')">⚡ Live Status</button>
-            </div>
-
-            <div class="bb-chat-body" id="bb-body">
-                <div class="bb-msg bot">
-                    Hello! I am <strong>BrainBot</strong>, your interactive AI Cloud Assistant. Ask me anything about how this project works, how ML scaling operates, or type a quick question below!
-                </div>
-                <div class="bb-typing" id="bb-typing">
-                    <span></span><span></span><span></span> Thinking...
-                </div>
-            </div>
-
-            <form class="bb-chat-input-area" id="bb-form" onsubmit="handleBrainBotSubmit(event)">
-                <input type="text" class="bb-chat-input" id="bb-input" placeholder="Ask BrainBot about the project..." autocomplete="off" />
-                <button type="submit" class="bb-send-btn"><i class="fa-solid fa-paper-plane"></i></button>
-            </form>
-        </div>
-
-        <footer class="site-footer">
-            Team BrainBots - <a href="#">Autonomous Cloud Monitoring</a>
-        </footer>
-        <script>
-            window.updateNavStatus = function updateNavStatus(navStatus) {
-                if (!navStatus) return;
-
-                const healthEl = document.querySelector(".cb-health");
-                const uptimeEl = document.querySelector(".cb-uptime");
-
-                if (healthEl) {
-                    healthEl.textContent = navStatus.nav_health_label || "Healthy";
-                    healthEl.classList.remove("is-healthy", "is-warning", "is-critical");
-                    healthEl.classList.add(navStatus.nav_health_class || "is-healthy");
-                }
-
-                if (uptimeEl) {
-                    uptimeEl.textContent = `Uptime: ${navStatus.nav_uptime_percent || "0d 00h 00m"}`;
-                }
-            };
-
-            async function refreshNavStatus() {
-                if (!document.querySelector(".cb-health")) return;
-
-                try {
-                    const response = await fetch("/api/health/");
-                    if (!response.ok) return;
-
-                    const data = await response.json();
-                    window.updateNavStatus(data.nav_status);
-                } catch (error) {
-                    console.error("Failed to refresh navigation status", error);
-                }
+            if (healthEl) {
+                healthEl.textContent = navStatus.nav_health_label || "Healthy";
+                healthEl.classList.remove("is-healthy", "is-warning", "is-critical");
+                healthEl.classList.add(navStatus.nav_health_class || "is-healthy");
             }
 
-            refreshNavStatus();
-            setInterval(refreshNavStatus, 3000);
-
-            /* BrainBot Chat Drawer Logic */
-            function toggleBrainBot() {
-                const drawer = document.getElementById("bb-drawer");
-                drawer.classList.toggle("is-open");
-                if (drawer.classList.contains("is-open")) {
-                    document.getElementById("bb-input").focus();
-                }
+            if (uptimeEl) {
+                uptimeEl.textContent = `Uptime: ${navStatus.nav_uptime_percent || "0d 00h 00m"}`;
             }
+        };
 
-            function sendPill(text) {
-                document.getElementById("bb-input").value = text;
-                document.getElementById("bb-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        async function refreshNavStatus() {
+            if (!document.querySelector(".cb-health")) return;
+
+            try {
+                const response = await fetch("/api/health/");
+                if (!response.ok) return;
+
+                const data = await response.json();
+                window.updateNavStatus(data.nav_status);
+            } catch (error) {
+                console.error("Failed to refresh navigation status", error);
             }
+        }
 
-            function formatMarkdown(text) {
-                if (!text) return "";
-                let formatted = text
-                    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-                    .replace(/`([^`]+)`/g, "<code>$1</code>")
-                    .replace(/\n• (.*?)(?=\n|$)/g, "<br>• $1")
-                    .replace(/\n/g, "<br>");
-                return formatted;
-            }
-
-            function appendMessage(sender, text) {
-                const body = document.getElementById("bb-body");
-                const typing = document.getElementById("bb-typing");
-                const msgDiv = document.createElement("div");
-                msgDiv.className = `bb-msg ${sender}`;
-                msgDiv.innerHTML = formatMarkdown(text);
-                body.insertBefore(msgDiv, typing);
-                body.scrollTop = body.scrollHeight;
-            }
-
-            async function handleBrainBotSubmit(e) {
-                e.preventDefault();
-                const input = document.getElementById("bb-input");
-                const query = input.value.trim();
-                if (!query) return;
-
-                appendMessage("user", query);
-                input.value = "";
-
-                const typing = document.getElementById("bb-typing");
-                typing.style.display = "flex";
-                const body = document.getElementById("bb-body");
-                body.scrollTop = body.scrollHeight;
-
-                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || "";
-
-                try {
-                    const res = await fetch("/api/chat/", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-CSRFToken": csrfToken
-                        },
-                        body: JSON.stringify({ message: query })
-                    });
-                    const data = await res.json();
-                    typing.style.display = "none";
-                    appendMessage("bot", data.reply || "No response received.");
-                } catch (err) {
-                    typing.style.display = "none";
-                    appendMessage("bot", "Sorry, I couldn't reach the server. Please ensure you are logged in.");
-                }
-            }
-        </script>
-    </body>
-    </html>
+        refreshNavStatus();
+        setInterval(refreshNavStatus, 3000);
+    </script>
+</body>
+</html>
